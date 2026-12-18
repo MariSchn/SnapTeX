@@ -133,7 +133,7 @@ prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inli
 
 | Field | Description |
 | --- | --- |
-| `name` | Shown in the terminal |
+| `name` | Shown in the picker, notifications and the terminal |
 | `keys` | Optional hotkey that runs the prompt. Modifiers are `ctrl`, `alt` (`option`), `shift` and `cmd` |
 | `prompt` | What the model is asked to do with the image |
 | `model` | Optional, overrides `MODEL_NAME`. `glm-ocr` only reads text, so a prompt that asks for anything else, like translating, needs a general model such as `qwen3.5:4b` |
