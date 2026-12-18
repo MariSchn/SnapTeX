@@ -1,9 +1,11 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
-    <img src="docs/assets/logo-light.png" width="420" alt="SnapTeX: the TeX of the name selected like a screenshot">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/header-dark.png">
+    <img src="docs/assets/header-light.png" width="800" alt="The Fourier transform, typeset on the left and turning into its LaTeX source past a diagonal line">
   </picture>
 </p>
+
+<h1 align="center">SnapTeX</h1>
 
 <p align="center"><b>Screenshot in, LaTeX out.</b><br>
 Press a hotkey, select an equation anywhere on your screen, and paste it as LaTeX a moment later.<br>
