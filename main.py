@@ -103,6 +103,26 @@ def get_clipboard_image():
         return img if isinstance(img, Image.Image) else None
 
 
+def notify(text: str):
+    """Print text, and on macOS also show it as a notification."""
+    print(text)
+    if IS_MACOS:
+        script = 'display notification (item 1 of argv) with title "SnapTeX"'
+        subprocess.Popen(
+            [
+                "osascript",
+                "-e",
+                "on run argv",
+                "-e",
+                script,
+                "-e",
+                "end run",
+                "--",
+                text,
+            ]
+        )
+
+
 def snip():
     """Let the user select a region of the screen; None if they cancel."""
     from AppKit import NSPasteboard
@@ -209,7 +229,7 @@ def convert(prompt: Prompt):
     else:
         img = get_clipboard_image()
         if img is None:
-            print("Detected hotkey! No image in clipboard. Capture something first!")
+            notify("Detected hotkey! No image in clipboard. Capture something first!")
             return
     start_time = time.perf_counter()
 
@@ -219,21 +239,19 @@ def convert(prompt: Prompt):
 
     result = clean_reply(ask_model(prompt, img_str), prompt.output)
     if not result:
-        print("The model returned nothing, leaving the clipboard as it was.")
+        notify("The model returned nothing, leaving the clipboard as it was.")
         return
     pyperclip.copy(result)
 
     end_time = time.perf_counter()
-    print(
-        f"[{prompt.name}] Converted in {end_time - start_time:.2f} seconds. Result (copied to clipboard): {result}"
-    )
+    notify(f"Copied {prompt.name} ({end_time - start_time:.2f}s): {result}")
 
 
 def on_hotkey(job, *args):
     # pynput calls this on its listener thread, which on Windows holds up
     # keyboard input in every app until it returns.
     if not BUSY.acquire(blocking=False):
-        print("Still converting the last image, ignoring the hotkey.")
+        notify("Still converting the last image, ignoring the hotkey.")
         return
     threading.Thread(target=run_in_background, args=(job, *args), daemon=True).start()
 
@@ -242,7 +260,7 @@ def run_in_background(job, *args):
     try:
         job(*args)
     except Exception as e:
-        print(f"Error: {e}")
+        notify(f"Error: {e}")
     finally:
         BUSY.release()
 

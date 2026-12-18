@@ -10,6 +10,7 @@ Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey,
 
 - **Hotkey-triggered** — capture a screenshot, press a key, get LaTeX
 - **One keystroke on macOS** — press the hotkey, select the region, paste the result
+- **Notifications on macOS** — show what was copied, or what went wrong
 - **Clipboard integration** — reads images and writes LaTeX, no file juggling
 - **Any OpenAI-compatible API** — works with [Ollama](https://ollama.com), [OpenAI](https://platform.openai.com), [OpenRouter](https://openrouter.ai), and more
 - **Your own prompts** — each with its own hotkey and model: equations to LaTeX, notes to Markdown, translations, ...
@@ -20,7 +21,9 @@ Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey,
 1. Press **Ctrl+Alt+L** for LaTeX or **Ctrl+Alt+M** for Markdown (configurable).
 2. On macOS, select the region with the mouse. Elsewhere, take the screenshot
    first (e.g. with Snipping Tool or `Win+Shift+S`), then press the hotkey.
-3. SnapTeX sends the image to a VLM and copies the result to your clipboard.
+3. SnapTeX sends the image to a VLM, copies the result to your clipboard and,
+   on macOS, shows it in a notification. If none appears, allow notifications
+   for Script Editor in System Settings, which macOS shows them under.
 
 ## Setup
 
