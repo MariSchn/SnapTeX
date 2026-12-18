@@ -72,12 +72,8 @@ Pass a model name as the first argument to override `MODEL_NAME` from `.env` for
 
 ### Tuned configurations
 
-Two variants apply the settings from the benchmark (see [Choosing a model](#choosing-a-model)):
-
-| Script | What it does |
-| --- | --- |
-| `run_ollama_optimized.sh` / `.bat` | Always `glm-ocr:q8_0`, the benchmark's pick, whatever `.env` says |
-| `run_mlx.sh` | GLM-OCR on MLX, roughly twice as fast. Apple Silicon only, needs `pip install mlx-vlm` |
+`run_mlx.sh` runs GLM-OCR on MLX instead of Ollama, roughly twice as fast (see
+[Choosing a model](#choosing-a-model)). Apple Silicon only, needs `pip install mlx-vlm`.
 
 ### Manual Start
 
