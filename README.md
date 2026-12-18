@@ -136,8 +136,9 @@ prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inli
 | `output` | `equation` if the reply is a bare LaTeX equation: SnapTeX drops `$` delimiters and stray spaces. `text`, the default, copies the reply as it is, minus a code fence around it |
 
 With `capture = "snip"`, the default, a hotkey lets you select a region of the
-screen; the first time, macOS asks you to allow Screen Recording for your
-terminal. With `capture = "clipboard"`, and always outside macOS, SnapTeX
+screen. This needs Screen Recording permission for the app you run SnapTeX in
+(Terminal, iTerm, Cursor, ...): allow it under System Settings → Privacy &
+Security → Screen & System Audio Recording, then restart that app. With `capture = "clipboard"`, and always outside macOS, SnapTeX
 converts the image you copied instead.
 
 On macOS, `picker = "ctrl+alt+p"` opens a list of all prompts, including those
