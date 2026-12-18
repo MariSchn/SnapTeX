@@ -53,9 +53,10 @@ class Prompt:
 
 # Page-OCR models transcribe an equation and then keep re-emitting it in
 # fenced blocks until they hit the token cap - with glm-ocr that is the
-# difference between 0.17s and 1.9s. They stop by themselves on text, where
-# these would cut the reply short at its first code block or display equation.
-EQUATION_STOP_SEQUENCES = ["\n```", "\n$$"]
+# difference between 0.17s and 1.9s. Not "\n$$": glm-ocr writes each line of a
+# multi-line equation as its own $$...$$. No stops on text, where this would
+# cut the reply short at its first code block.
+EQUATION_STOP_SEQUENCES = ["\n```"]
 
 # Ollama allocates the model's full advertised context unless told otherwise:
 # gigabytes of KV cache for a screenshot that needs under 1300 tokens. 4096
@@ -168,6 +169,10 @@ def snip():
 
 
 def sanitize_latex(latex: str) -> str:
+    lines = re.findall(r"\$\$(.+?)\$\$", latex, re.DOTALL)
+    if len(lines) > 1:
+        body = " \\\\\n".join(line.strip() for line in lines)
+        latex = f"\\begin{{gather*}}\n{body}\n\\end{{gather*}}"
     latex = re.sub(r"```[a-zA-Z]*", "", latex).replace("$", "")
     # Some models put a space before every group: `\mathbf {B}`, `\mu_ {0}`.
     # It compiles, but it is not what you want to paste into a document.
