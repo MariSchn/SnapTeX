@@ -99,6 +99,9 @@ def convert_screenshot_to_latex():
         return
 
     latex_result = sanitize_latex(response.choices[0].message.content or "")
+    if not latex_result:
+        print("The model returned nothing, leaving the clipboard as it was.")
+        return
     pyperclip.copy(latex_result)
 
     end_time = time.perf_counter()
