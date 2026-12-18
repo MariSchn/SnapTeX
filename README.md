@@ -1,124 +1,124 @@
-# SnapTeX
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+    <img src="docs/assets/logo-light.png" width="420" alt="SnapTeX: the TeX of the name selected like a screenshot">
+  </picture>
+</p>
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
+<p align="center"><b>Screenshot in, LaTeX out.</b><br>
+Press a hotkey, select an equation anywhere on your screen, and paste it as LaTeX a moment later.<br>
+It runs on your own machine with <a href="https://ollama.com">Ollama</a>, in about a tenth of a second.</p>
 
-Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey, and SnapTeX converts the image in your clipboard to LaTeX, Markdown or whatever else you write a prompt for, and copies it back, ready to paste.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-555" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-2563EB" alt="Python 3.12 or later">
+  <img src="https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux-supported-2563EB" alt="macOS, Windows and Linux">
+  <img src="https://img.shields.io/badge/runs-locally-3FB950" alt="Runs locally">
+</p>
 
+<p align="center"><b><a href="#install">Install</a></b> · <a href="#prompts-and-hotkeys">Prompts</a> · <a href="#choosing-a-model">Models</a> · <a href="bench">Benchmark</a> · <a href="#faq">FAQ</a></p>
+
+<table>
+  <tr>
+    <td width="25%" valign="top">
+      <b>Snip</b><br>
+      Press the hotkey and select the equation, in a PDF, a slide, a lecture video or a website.
+    </td>
+    <td width="25%" valign="top">
+      <b>Convert</b><br>
+      A small vision model on your machine reads it. <code>glm-ocr</code> needs 1.2 GB of memory and about 0.13s.
+    </td>
+    <td width="25%" valign="top">
+      <b>Paste</b><br>
+      The LaTeX is on your clipboard, and a notification shows what was copied.
+    </td>
+    <td width="25%" valign="top">
+      <b>Retry</b><br>
+      Wrong result? One more hotkey runs the same snip again on a second model.
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/assets/hero.png" width="880" alt="An equation selected in a document, the hotkey Control-Option-L, and the LaTeX SnapTeX copied to the clipboard">
+</p>
+
+## Why
+
+Equations in papers, slides and videos can't be copied. Retyping them is slow and error-prone, and the tools that convert screenshots are usually a cloud service with an account and a monthly limit.
+
+SnapTeX is a small script that sits in the background. It turns what you select into text on your clipboard, nothing more: no window, no account, and with Ollama nothing leaves your machine. And because every prompt is yours to write, the same keystroke can give you Markdown notes, a translation or anything else a vision model can do with a screenshot.
 
 ## Features
 
-- **Hotkey-triggered** — capture a screenshot, press a key, get LaTeX
-- **One keystroke on macOS** — press the hotkey, select the region, paste the result
-- **Notifications on macOS** — show what was copied, or what went wrong
-- **Try harder** — one hotkey runs the last image again on a more accurate model
-- **Clipboard integration** — reads images and writes LaTeX, no file juggling
-- **Any OpenAI-compatible API** — works with [Ollama](https://ollama.com), [OpenAI](https://platform.openai.com), [OpenRouter](https://openrouter.ai), and more
-- **Your own prompts** — each with its own hotkey and model: equations to LaTeX, notes to Markdown, translations, ...
-- **Lightweight** — runs quietly in the background with no GUI
+- **One keystroke.** On macOS, press the hotkey and select the region. Elsewhere, take a screenshot first and press the hotkey.
+- **Your own prompts.** Each prompt gets its own hotkey and, if it needs one, its own model: equations to LaTeX, notes to Markdown, translations and more.
+- **A picker.** One hotkey lists all prompts, including the ones you don't use often enough to give a hotkey.
+- **Try harder.** Run the last snip again on a second model when the first answer is wrong.
+- **Your notation.** Find-and-replace rules apply to every result, so `\mathbb{R}` comes out as your `\R`.
+- **Notifications.** On macOS, see what was copied, or what went wrong, without looking at a terminal.
+- **Any server.** Ollama by default, or any OpenAI-compatible API: OpenAI, OpenRouter, mlx-vlm, llama-server and more.
 
-## How It Works
+## Install
 
-1. Press **Ctrl+Alt+L** for LaTeX or **Ctrl+Alt+M** for Markdown (configurable).
-2. On macOS, select the region with the mouse. Elsewhere, take the screenshot
-   first (e.g. with Snipping Tool or `Win+Shift+S`), then press the hotkey.
-3. SnapTeX sends the image to a VLM, copies the result to your clipboard and,
-   on macOS, shows it in a notification. If none appears, allow notifications
-   for Script Editor in System Settings, which macOS shows them under.
+You need [Python 3.12](https://www.python.org/downloads/) or later, [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com/download).
 
-## Setup
+1. Clone the repository and create your settings:
 
-### Prerequisites
-
-- [Python 3.12+](https://www.python.org/downloads/)
-- [uv](https://docs.astral.sh/uv/) (Python package manager)
-- [Ollama](https://ollama.com/download) or any other OpenAI-compatible API
-
-### Installation
-
-1. Clone the repository:
-
-   ```bash
+   ```sh
    git clone https://github.com/MariSchn/SnapTeX
    cd SnapTeX
-   ```
-
-2. Copy the example environment file and configure it:
-
-   ```bash
    cp .env.example .env
    ```
 
-3. Edit `.env` with your settings (see [Configuration](#configuration) for details).
+2. In `.env`, set the server and the model:
 
-4. Optionally, copy `config.example.toml` to `config.toml` to change the prompts and hotkeys.
+   ```env
+   API_URL="http://127.0.0.1:11434/v1"
+   API_KEY="ollama"
+   MODEL_NAME="glm-ocr:q8_0"
+   ```
+
+3. Start it. The script starts Ollama if it isn't running, downloads the model the first time, and launches SnapTeX:
+
+   ```sh
+   ./scripts/run_ollama.sh     # macOS and Linux
+   .\scripts\run_ollama.bat    # Windows
+   ```
+
+On macOS, allow the app you run SnapTeX in (Terminal, iTerm, Cursor, ...) under **System Settings › Privacy & Security**: **Input Monitoring** for the hotkeys and **Screen & System Audio Recording** for selecting a region. Restart that app afterwards.
 
 ## Usage
 
-### Quick Start (with Ollama)
+| Hotkey | What it does |
+| --- | --- |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> | Equation to LaTeX |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd> | Text with math to Markdown |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd> | Pick a prompt from a list (macOS) |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>R</kbd> | Run the last snip again on a second model |
 
-The `scripts/` directory provides convenience scripts that start Ollama, pull the model, and launch SnapTeX in one step:
+On macOS, <kbd>Alt</kbd> is <kbd>Option</kbd>. After the hotkey, select the region with the mouse, or press <kbd>Esc</kbd> to cancel. On Windows and Linux, copy a screenshot to the clipboard first (for example with <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>S</kbd>), then press the hotkey.
 
-```bash
-.\scripts\run_ollama.bat  # Windows
-./scripts/run_ollama.sh   # Linux / macOS
-```
-
-Pass a model name as the first argument to override `MODEL_NAME` from `.env` for that run:
-
-```bash
-./scripts/run_ollama.sh qwen3-vl:2b-instruct
-```
-
-### Tuned configurations
-
-`run_mlx.sh` runs GLM-OCR on MLX instead of Ollama, roughly twice as fast (see
-[Choosing a model](#choosing-a-model)). Apple Silicon only, needs `pip install mlx-vlm`.
-
-### Manual Start
-
-1. Start your preferred OpenAI-compatible API server (skip if using a cloud API).
-2. Launch SnapTeX:
-
-   ```bash
-   uv run main.py
-   ```
-
-3. Press your configured hotkey with an image in the clipboard.
+To use a different model for one run, pass it to the script: `./scripts/run_ollama.sh qwen3-vl:2b-instruct`.
 
 ## Configuration
 
 `.env` sets the server and the default model:
 
-| Variable     | Description                         | Default                          |
-| ------------ | ----------------------------------- | -------------------------------- |
-| `API_URL`    | OpenAI-compatible API endpoint      | `http://localhost:11434/v1`      |
-| `API_KEY`    | API key for the endpoint            | `ollama`                         |
-| `MODEL_NAME` | VLM for prompts that don't name one | [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) |
-| `MAX_TOKENS` | Upper bound on the reply            | `1024`                           |
-
-### Example: Using Ollama (local)
-
-```env
-API_URL="http://127.0.0.1:11434/v1"
-API_KEY="ollama"
-MODEL_NAME="glm-ocr:q8_0"
-```
-
-### Example: Using OpenAI API
-
-```env
-API_URL="https://api.openai.com/v1"
-API_KEY="sk-..."
-MODEL_NAME="gpt-5"
-```
+| Variable | Description | Default |
+| --- | --- | --- |
+| `API_URL` | OpenAI-compatible API endpoint | `http://localhost:11434/v1` |
+| `API_KEY` | API key for the endpoint | `ollama` |
+| `MODEL_NAME` | Model for prompts that don't name one | [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) |
+| `MAX_TOKENS` | Upper bound on the reply | `1024` |
 
 ### Prompts and hotkeys
 
-`config.toml` lists what SnapTeX can do with an image, one `[[prompts]]` entry
-each. Without a `config.toml`, SnapTeX uses
-[`config.example.toml`](config.example.toml): LaTeX, Markdown, and a
-translation into English that only the picker offers.
+`config.toml` lists what SnapTeX can do with an image, one `[[prompts]]` entry each. Until you create one, SnapTeX uses [`config.example.toml`](config.example.toml). To change it, copy it first:
+
+```sh
+cp config.example.toml config.toml
+```
 
 ```toml
 [[prompts]]
@@ -133,22 +133,17 @@ prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inli
 | `keys` | Optional hotkey that runs the prompt. Modifiers are `ctrl`, `alt` (`option`), `shift` and `cmd` |
 | `prompt` | What the model is asked to do with the image |
 | `model` | Optional, overrides `MODEL_NAME`. `glm-ocr` only reads text, so a prompt that asks for anything else, like translating, needs a general model such as `qwen3.5:4b` |
-| `output` | `equation` if the reply is a bare LaTeX equation: SnapTeX drops `$` delimiters and stray spaces. `text`, the default, copies the reply as it is, minus a code fence around it |
+| `output` | `equation` if the reply is a bare LaTeX equation: SnapTeX drops `$` delimiters and stray spaces, and puts lines that came back separately into one `gather*`. `text`, the default, copies the reply as it is, minus a code fence around it |
 
-With `capture = "snip"`, the default, a hotkey lets you select a region of the
-screen. This needs Screen Recording permission for the app you run SnapTeX in
-(Terminal, iTerm, Cursor, ...): allow it under System Settings → Privacy &
-Security → Screen & System Audio Recording, then restart that app. With `capture = "clipboard"`, and always outside macOS, SnapTeX
-converts the image you copied instead.
+The top of the file has three more settings:
 
-On macOS, `picker = "ctrl+alt+p"` opens a list of all prompts, including those
-without a hotkey. Pick one with the arrow keys and Enter, then select the
-region.
+```toml
+capture = "snip"   # or "clipboard": convert the image you copied instead
+picker = "ctrl+alt+p"
+retry = { keys = "ctrl+alt+r", model = "qwen3-vl:2b-instruct" }
+```
 
-When a result is wrong, `retry = { keys = "ctrl+alt+r", model = "qwen3-vl:2b-instruct" }`
-runs the last image and prompt again on `model`. In the benchmark below,
-`qwen3-vl:2b-instruct` is the most accurate model, at about four times the
-latency of `glm-ocr`.
+Selecting a region needs macOS; elsewhere SnapTeX always uses the clipboard, and the picker is macOS only. `retry` runs the last image and prompt again on `model`.
 
 Your own notation goes in `[[rules]]`, which SnapTeX applies to every result:
 
@@ -158,121 +153,53 @@ find = '\mathbb{R}'
 replace = '\R'
 ```
 
-`find` is matched literally. When it ends in a letter, it doesn't match the
-start of a longer command, so this rule leaves `\Rightarrow` alone.
+`find` is matched literally. When it ends in a letter, it doesn't match the start of a longer command, so this rule leaves `\Rightarrow` alone.
+
+### Other servers
+
+Any OpenAI-compatible API works. For OpenAI:
+
+```env
+API_URL="https://api.openai.com/v1"
+API_KEY="sk-..."
+MODEL_NAME="gpt-5"
+```
+
+On Apple Silicon, `./scripts/run_mlx.sh` serves GLM-OCR with [mlx-vlm](https://github.com/Blaizzy/mlx-vlm) instead of Ollama, roughly twice as fast. It needs `pip install mlx-vlm`.
 
 ## Choosing a model
 
-The default is `glm-ocr:q8_0`, which converts a typical equation in **0.17s**
-and holds **1.2 GB** of memory. If you want a general-purpose VLM rather than
-an OCR model, `qwen3-vl:2b-instruct` is the most accurate thing tested, at
-about four times the latency.
+The default, `glm-ocr:q8_0`, is a small OCR model, and the fastest and most accurate of the models below on equations. It only reads, though, so prompts that ask for something else need a general model.
 
-Everything below was measured with the benchmark in [`bench/`](bench) — 40
-equations across three difficulty tiers, rendered by real LaTeX at five
-different resolutions and colour schemes, scored by normalised token edit
-distance against the source. See [`bench/README.md`](bench/README.md) for what
-the score actually means and how to add your own model.
+| Model | Memory | p50 | p95 | Score | Exact |
+| --- | --- | --- | --- | --- | --- |
+| [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) | 1.2 GB | **0.13s** | 0.24s | **0.985** | 95% |
+| [`qwen3-vl:2b-instruct`](https://ollama.com/library/qwen3-vl) | 1.9 GB | 0.54s | 0.76s | 0.971 | 82% |
+| [`qwen3.5:4b`](https://ollama.com/library/qwen3.5) | 4.1 GB | 0.40s | 0.78s | 0.940 | 70% |
 
-**Hardware:** Apple M5 Max, 128 GB unified memory, macOS 26.5. Ollama 0.32.6,
-mlx-vlm 0.6.10. Latency is end-to-end, one request at a time, measured client
-side with a cold image cache. RAM is what `ollama ps` reports resident at
-`num_ctx=8192`.
+Measured with the [benchmark](bench) exactly as SnapTeX runs each model: 40 equations in three difficulty tiers, rendered by real LaTeX in five styles, scored by token edit distance against the source. Apple M5 Max, Ollama 0.40.16, December 2026. [`bench/README.md`](bench/README.md) explains the score, has more models and settings, and shows how to test your own.
 
-### Models
+## Privacy
 
-| Model | Engine | RAM | p50 | p95 | Score | Exact |
-| --- | --- | --- | --- | --- | --- | --- |
-| [`GLM-OCR-4bit`](https://hf.co/mlx-community/GLM-OCR-4bit) | MLX | 1.5 GB | **0.09s** | 0.16s | 0.983 | 92% |
-| [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) | Ollama | 1.5 GB | **0.17s** | 0.30s | 0.976 | 88% |
-| [`ministral-3:3b`](https://ollama.com/library/ministral-3) | Ollama | 2.9 GB | 0.38s | 0.62s | 0.944 | 68% |
-| [`qwen3.5:2b`](https://ollama.com/library/qwen3.5) | Ollama | 2.4 GB | 0.47s | 0.75s | 0.937 | 70% |
-| [`gemma4:e2b-it-qat`](https://ollama.com/library/gemma4) | Ollama | 3.7 GB | 0.51s | 0.69s | 0.961 | 68% |
-| [`gemma4:e4b-it-qat`](https://ollama.com/library/gemma4) | Ollama | 5.5 GB | 0.66s | 1.05s | 0.984 | 85% |
-| [`qwen3-vl:2b-instruct`](https://ollama.com/library/qwen3-vl) | Ollama | 2.1 GB | 0.68s | 0.87s | **0.989** | 90% |
-| [`qwen3-vl:4b-instruct`](https://ollama.com/library/qwen3-vl) | Ollama | 3.7 GB | 1.07s | 1.47s | 0.978 | 85% |
-| [`qwen3-vl:8b-instruct`](https://ollama.com/library/qwen3-vl) | Ollama | 6.0 GB | 1.58s | 2.07s | 0.987 | 88% |
-| [`qwen3.5:9b`](https://ollama.com/library/qwen3.5) | Ollama | 5.6 GB | 0.92s | 1.58s | 0.929 | 55% |
-| [`deepseek-ocr:3b`](https://ollama.com/library/deepseek-ocr) | Ollama | 7.2 GB | 0.59s | 1.66s | 0.793 | 48% |
+With Ollama or mlx-vlm, screenshots never leave your machine, and SnapTeX keeps none of them: the last one stays in memory for the retry hotkey until the next. With a cloud API, each screenshot is sent to that provider. SnapTeX has no telemetry.
 
-Scaling a family up doesn't help: Qwen3-VL 2B beats both its 4B and 8B siblings
-while being 2.3x faster than the 8B, and the same holds for Qwen3.5 and
-Ministral. Whatever these models are missing on hard equations, it isn't
-parameters.
+## FAQ
 
-`deepseek-ocr:3b` is included for completeness — it's built for whole-page
-documents and answers a crop of a single equation with a full `\documentclass`
-preamble, prose, or occasionally a description of what it sees.
+**The hotkey does nothing.**
+On macOS, allow the app you run SnapTeX in under **Input Monitoring** and restart it. The line "This process is not trusted!" at startup is about Accessibility, which SnapTeX doesn't need.
 
-### What actually moved the needle
+**Selecting a region fails with "could not create image from rect".**
+The app you run SnapTeX in needs **Screen & System Audio Recording** permission. Allow it, then restart the app.
 
-| Change | Effect |
-| --- | --- |
-| Stop sequences | **1.9s → 0.17s** on glm-ocr |
-| `num_ctx=2048` instead of the default | **18 GB → 1.7 GB** resident, no latency change |
-| MLX instead of Ollama, same model | **0.17s → 0.09s** |
-| Quantization (Q4_K_M vs Q8_0 vs BF16) | ~15% latency, ≤0.4 points of accuracy |
-| Prompt wording | nothing (0.976–0.989, all within noise of each other) |
-| `OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE=q8_0` | nothing measurable at this context size |
-| Client-side image downscaling | nothing on Ollama — see below |
+**I don't see notifications.**
+macOS shows them under Script Editor. Allow notifications for Script Editor in **System Settings › Notifications**.
 
-Two of these are worth explaining.
+**The LaTeX looks odd, with spaces everywhere and `\begin{array}`.**
+That's how models trained on OCR datasets write LaTeX. It compiles, but `glm-ocr` produces it least; if your `MODEL_NAME` is a general model, switch it back, or use the retry hotkey.
 
-**Stop sequences.** Page-OCR models transcribe the equation correctly on the
-first line and then keep re-emitting it in fenced blocks until they hit the
-token cap. `glm-ocr` scored 0.23 before this and 0.98 after, and got 11x
-faster. `MAX_TOKENS` alone doesn't fix it — it just caps the waste.
-
-**Context length.** Ollama allocates the model's full advertised context unless
-you tell it not to. For Qwen3-VL that's 262144 tokens, or **24 GB of KV cache
-for a 3.3 GB model**. A screenshot needs under 2048. SnapTeX asks Ollama for a
-4096-token context, which leaves room for longer replies and holds however
-Ollama was started. It also keeps the model loaded for an hour after each
-conversion instead of Ollama's 5 minutes, because reloading it made the next
-conversion take up to 3s instead of 0.1s.
-
-### Ollama vs MLX
-
-MLX is roughly twice as fast on the same weights, and the reason is image
-handling rather than raw compute. Ollama resizes every image to a fixed grid —
-a 300x60 screenshot and a 1024x400 one both cost ~1080 visual tokens, and
-downscaling before sending changes nothing. mlx-vlm honours the model's real
-dynamic-resolution config, so that same screenshot costs 95–170 tokens.
-
-There is no way to control this from Ollama: no request parameter, no
-environment variable, and although the GGUF carries the right `shortest_edge` /
-`longest_edge` metadata, Ollama doesn't apply it. The equivalent request for
-Gemma 4 is [ollama/ollama#15626](https://github.com/ollama/ollama/issues/15626),
-still open.
-
-The practical consequence is that on Ollama, **image cost is a property of the
-model you pick**, and it varies by more than 10x:
-
-| Model | Visual tokens | Prefill |
-| --- | --- | --- |
-| `gemma4:e2b-it-qat` | 87 | 0.12s |
-| `qwen3.5:2b` | 122 | 0.07s |
-| `glm-ocr:q8_0` | 149 | 0.04s |
-| `ministral-3:3b` | 698 | 0.11s |
-| `qwen3-vl:2b-instruct` | 1091 | 0.44s |
-
-Note this is prefill only — `gemma4:e4b` spends 12x fewer tokens on the image
-than `qwen3-vl:2b` and still ends up at the same total latency, because it
-gives the time back on decode.
-
-If you want the MLX numbers, serve the model yourself and point `API_URL` at
-it — SnapTeX only needs an OpenAI-compatible endpoint:
-
-```bash
-pip install mlx-vlm
-python -m mlx_vlm.server --model mlx-community/GLM-OCR-4bit --port 8081
-```
-
-```env
-API_URL="http://127.0.0.1:8081/v1"
-MODEL_NAME="mlx-community/GLM-OCR-4bit"
-```
+**Does it work on Windows and Linux?**
+Yes, with the clipboard: take a screenshot, then press the hotkey. Selecting a region, notifications and the picker are macOS only.
 
 ## License
 
-This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
+[MIT](LICENSE)
