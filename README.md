@@ -11,6 +11,7 @@ Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey,
 - **Hotkey-triggered** — capture a screenshot, press a key, get LaTeX
 - **One keystroke on macOS** — press the hotkey, select the region, paste the result
 - **Notifications on macOS** — show what was copied, or what went wrong
+- **Try harder** — one hotkey runs the last image again on a more accurate model
 - **Clipboard integration** — reads images and writes LaTeX, no file juggling
 - **Any OpenAI-compatible API** — works with [Ollama](https://ollama.com), [OpenAI](https://platform.openai.com), [OpenRouter](https://openrouter.ai), and more
 - **Your own prompts** — each with its own hotkey and model: equations to LaTeX, notes to Markdown, translations, ...
@@ -146,6 +147,11 @@ converts the image you copied instead.
 On macOS, `picker = "ctrl+alt+p"` opens a list of all prompts, including those
 without a hotkey. Pick one with the arrow keys and Enter, then select the
 region.
+
+When a result is wrong, `retry = { keys = "ctrl+alt+r", model = "qwen3-vl:2b-instruct" }`
+runs the last image and prompt again on `model`. In the benchmark below,
+`qwen3-vl:2b-instruct` is the most accurate model, at about four times the
+latency of `glm-ocr`.
 
 ## Choosing a model
 

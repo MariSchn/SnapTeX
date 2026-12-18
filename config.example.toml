@@ -4,6 +4,8 @@
 capture = "snip"  # or "clipboard"
 # Opens a list of all prompts, including those without a hotkey (macOS only).
 picker = "ctrl+alt+p"
+# Runs the last image and prompt again on a more accurate model.
+retry = { keys = "ctrl+alt+r", model = "qwen3-vl:2b-instruct" }
 
 [[prompts]]
 name = "LaTeX"

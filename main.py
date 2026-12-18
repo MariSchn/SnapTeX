@@ -7,7 +7,7 @@ import subprocess
 import platform
 import threading
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -72,6 +72,8 @@ OLLAMA_URL = None
 CAPTURE = Capture.SNIP
 
 BUSY = threading.Lock()
+# The last prompt and image, for the retry hotkey.
+LAST = None
 
 
 def load_config() -> dict:
@@ -244,6 +246,7 @@ def ask_model(prompt: Prompt, img_str: str) -> str:
 
 
 def convert(prompt: Prompt):
+    global LAST
     if CAPTURE is Capture.SNIP and IS_MACOS:
         img = snip()
         if img is None:
@@ -253,12 +256,25 @@ def convert(prompt: Prompt):
         if img is None:
             notify("Detected hotkey! No image in clipboard. Capture something first!")
             return
-    start_time = time.perf_counter()
 
     buffered = io.BytesIO()
     img.convert("RGB").save(buffered, format="PNG")
-    img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
+    LAST = (prompt, base64.b64encode(buffered.getvalue()).decode("utf-8"))
+    run_prompt(*LAST)
 
+
+def retry(model: str):
+    if LAST is None:
+        notify("Nothing to retry yet.")
+        return
+    prompt, img_str = LAST
+    run_prompt(
+        replace(prompt, name=f"{prompt.name} with {model}", model=model), img_str
+    )
+
+
+def run_prompt(prompt: Prompt, img_str: str):
+    start_time = time.perf_counter()
     result = clean_reply(ask_model(prompt, img_str), prompt.output)
     if not result:
         notify("The model returned nothing, leaving the clipboard as it was.")
@@ -338,6 +354,10 @@ def main():
     if "picker" in config and IS_MACOS:
         hotkeys[to_pynput_hotkey(config["picker"])] = partial(on_hotkey, pick, prompts)
         listening.append(f"{config['picker']} (picker)")
+    if "retry" in config:
+        keys, model = config["retry"]["keys"], config["retry"]["model"]
+        hotkeys[to_pynput_hotkey(keys)] = partial(on_hotkey, retry, model)
+        listening.append(f"{keys} (retry on {model})")
     print(f"[SnapTeX] Listening for: {', '.join(listening)}")
     with GlobalHotKeys(hotkeys) as listener:
         listener.join()
