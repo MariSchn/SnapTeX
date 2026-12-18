@@ -9,6 +9,7 @@ Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey,
 ## Features
 
 - **Hotkey-triggered** — capture a screenshot, press a key, get LaTeX
+- **One keystroke on macOS** — press the hotkey, select the region, paste the result
 - **Clipboard integration** — reads images and writes LaTeX, no file juggling
 - **Any OpenAI-compatible API** — works with [Ollama](https://ollama.com), [OpenAI](https://platform.openai.com), [OpenRouter](https://openrouter.ai), and more
 - **Your own prompts** — each with its own hotkey and model: equations to LaTeX, notes to Markdown, translations, ...
@@ -16,9 +17,10 @@ Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey,
 
 ## How It Works
 
-1. Take a screenshot of an equation (e.g. with Snipping Tool or `Win+Shift+S`).
-2. Press **Ctrl+Alt+L** for LaTeX or **Ctrl+Alt+M** for Markdown (configurable).
-3. SnapTeX sends the clipboard image to a VLM and copies the result to your clipboard.
+1. Press **Ctrl+Alt+L** for LaTeX or **Ctrl+Alt+M** for Markdown (configurable).
+2. On macOS, select the region with the mouse. Elsewhere, take the screenshot
+   first (e.g. with Snipping Tool or `Win+Shift+S`), then press the hotkey.
+3. SnapTeX sends the image to a VLM and copies the result to your clipboard.
 
 ## Setup
 
@@ -132,6 +134,11 @@ prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inli
 | `prompt` | What the model is asked to do with the image |
 | `model` | Optional, overrides `MODEL_NAME`. `glm-ocr` only reads text, so a prompt that asks for anything else, like translating, needs a general model such as `qwen3.5:4b` |
 | `output` | `equation` if the reply is a bare LaTeX equation: SnapTeX drops `$` delimiters and stray spaces. `text`, the default, copies the reply as it is, minus a code fence around it |
+
+With `capture = "snip"`, the default, a hotkey lets you select a region of the
+screen; the first time, macOS asks you to allow Screen Recording for your
+terminal. With `capture = "clipboard"`, and always outside macOS, SnapTeX
+converts the image you copied instead.
 
 ## Choosing a model
 

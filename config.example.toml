@@ -1,6 +1,8 @@
 # Prompts and their hotkeys, see "Prompts and hotkeys" in README.md.
 # Copy this file to config.toml to change them.
 
+capture = "snip"  # or "clipboard"
+
 [[prompts]]
 name = "LaTeX"
 keys = "ctrl+alt+l"

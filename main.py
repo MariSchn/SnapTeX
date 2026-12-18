@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import base64
+import subprocess
 import platform
 import threading
 import tomllib
@@ -29,6 +30,11 @@ TIMEOUT = 60
 CLIENT = OpenAI(base_url=API_URL, api_key=API_KEY, timeout=TIMEOUT, max_retries=0)
 IS_MACOS = platform.system() == "Darwin"
 CONFIG_DIR = Path(__file__).parent
+
+
+class Capture(StrEnum):
+    SNIP = "snip"
+    CLIPBOARD = "clipboard"
 
 
 class Output(StrEnum):
@@ -61,6 +67,9 @@ KEEP_ALIVE = "1h"
 # Set in main() when API_URL points at Ollama. Its OpenAI endpoint ignores
 # num_ctx, so SnapTeX talks to Ollama through the native API instead.
 OLLAMA_URL = None
+# Set in main() from config.toml. Snipping needs macOS; elsewhere SnapTeX
+# always uses the clipboard.
+CAPTURE = Capture.SNIP
 
 BUSY = threading.Lock()
 
@@ -92,6 +101,24 @@ def get_clipboard_image():
         img = ImageGrab.grabclipboard()
         # On Windows this is a list of paths when files were copied.
         return img if isinstance(img, Image.Image) else None
+
+
+def snip():
+    """Let the user select a region of the screen; None if they cancel."""
+    from AppKit import NSPasteboard
+
+    pb = NSPasteboard.generalPasteboard()
+    before = pb.changeCount()
+    # Into the clipboard rather than a file: the ctrl of the hotkey, if still
+    # held when the selection ends, would divert it there anyway.
+    done = subprocess.run(
+        ["screencapture", "-i", "-c", "-x"], capture_output=True, text=True
+    )
+    if done.stderr:
+        raise RuntimeError(f"screencapture: {done.stderr.strip()}")
+    if pb.changeCount() == before:
+        return None
+    return get_clipboard_image()
 
 
 def sanitize_latex(latex: str) -> str:
@@ -175,12 +202,16 @@ def ask_model(prompt: Prompt, img_str: str) -> str:
 
 
 def convert(prompt: Prompt):
+    if CAPTURE is Capture.SNIP and IS_MACOS:
+        img = snip()
+        if img is None:
+            return
+    else:
+        img = get_clipboard_image()
+        if img is None:
+            print("Detected hotkey! No image in clipboard. Capture something first!")
+            return
     start_time = time.perf_counter()
-
-    img = get_clipboard_image()
-    if img is None:
-        print("Detected hotkey! No image in clipboard. Capture something first!")
-        return
 
     buffered = io.BytesIO()
     img.convert("RGB").save(buffered, format="PNG")
@@ -246,8 +277,9 @@ class GlobalHotKeys(keyboard.GlobalHotKeys):
 
 
 def main():
-    global OLLAMA_URL
+    global OLLAMA_URL, CAPTURE
     config = load_config()
+    CAPTURE = Capture(config.get("capture", Capture.SNIP))
     prompts = [
         Prompt(**{**p, "output": Output(p.get("output", Output.TEXT))})
         for p in config["prompts"]
