@@ -3,6 +3,7 @@ import os
 import re
 import base64
 import platform
+import threading
 import pyperclip
 from pynput import keyboard
 import time
@@ -16,7 +17,10 @@ API_KEY = os.getenv("API_KEY", "ollama")
 MODEL_NAME = os.getenv("MODEL_NAME", "glm-ocr:q8_0")
 SHORTCUTS = [s.strip() for s in os.getenv("SHORTCUTS", "ctrl+alt+l").split(",")]
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "256"))
-CLIENT = OpenAI(base_url=API_URL, api_key=API_KEY)
+# A conversion takes well under a second; this only stops a hung server from
+# blocking the hotkey for good.
+TIMEOUT = 60
+CLIENT = OpenAI(base_url=API_URL, api_key=API_KEY, timeout=TIMEOUT, max_retries=0)
 IS_MACOS = platform.system() == "Darwin"
 PROMPT = "Convert this equation to LaTeX. Output ONLY the raw LaTeX string. For multi-line equations, use the \\begin{align*} and \\end{align*} environment and make sure that the alignment matches the image."
 
@@ -26,6 +30,8 @@ PROMPT = "Convert this equation to LaTeX. Output ONLY the raw LaTeX string. For 
 # difference between 0.17s and 1.9s. Harmless for models that stop by
 # themselves.
 STOP_SEQUENCES = ["\n```", "\n$$"]
+
+BUSY = threading.Lock()
 
 
 def get_clipboard_image():
@@ -41,9 +47,11 @@ def get_clipboard_image():
             return None
         return Image.open(io.BytesIO(data.bytes().tobytes()))
     else:
-        from PIL import ImageGrab
+        from PIL import Image, ImageGrab
 
-        return ImageGrab.grabclipboard()
+        img = ImageGrab.grabclipboard()
+        # On Windows this is a list of paths when files were copied.
+        return img if isinstance(img, Image.Image) else None
 
 
 def sanitize_latex(latex: str) -> str:
@@ -99,6 +107,24 @@ def convert_screenshot_to_latex():
     )
 
 
+def on_hotkey():
+    # pynput calls this on its listener thread, which on Windows holds up
+    # keyboard input in every app until it returns.
+    if not BUSY.acquire(blocking=False):
+        print("Still converting the last image, ignoring the hotkey.")
+        return
+    threading.Thread(target=convert_in_background, daemon=True).start()
+
+
+def convert_in_background():
+    try:
+        convert_screenshot_to_latex()
+    except Exception as e:
+        print(f"Error: {e}")
+    finally:
+        BUSY.release()
+
+
 def to_pynput_hotkey(shortcut: str) -> str:
     """Convert 'ctrl+alt+l' style to pynput '<ctrl>+<alt>+l' style."""
     aliases = {"option": "alt", "windows": "super"}
@@ -129,7 +155,7 @@ class GlobalHotKeys(keyboard.GlobalHotKeys):
 
 
 def main():
-    hotkeys = {to_pynput_hotkey(s): convert_screenshot_to_latex for s in SHORTCUTS}
+    hotkeys = {to_pynput_hotkey(s): on_hotkey for s in SHORTCUTS}
     print(f"[SnapTeX] Listening for: {', '.join(SHORTCUTS)}")
     with GlobalHotKeys(hotkeys) as listener:
         listener.join()
