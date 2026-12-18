@@ -5,7 +5,7 @@
 #
 # Keys:
 #   engine      "app" (the default): exactly what SnapTeX does - main.py's
-#               request, the LaTeX prompt from config.toml, its cleanup. Only
+#               request, its prompt and its cleanup. Only
 #               model and base_url apply. Use it to compare models.
 #               "ollama" (native /api/chat, full options block) or "openai"
 #               (/v1/chat/completions - mlx-vlm, llama-server, vLLM, cloud APIs)

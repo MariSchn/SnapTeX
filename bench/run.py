@@ -22,7 +22,6 @@ import subprocess
 import sys
 import time
 import tomllib
-from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -67,17 +66,10 @@ def encode_image(path: Path, max_px: int | None, min_px: int | None) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def app_prompt() -> snaptex.Prompt:
-    """The first equation prompt of the config SnapTeX itself would load."""
-    prompts = snaptex.parse_prompts(snaptex.load_config())
-    return next(p for p in prompts if p.output is snaptex.Output.EQUATION)
-
-
 def call_app(client, cfg, image_b64):
     """Exactly what SnapTeX does: main.py's request to Ollama and its cleanup."""
     snaptex.OLLAMA_URL = cfg["base_url"].rstrip("/")
-    prompt = replace(app_prompt(), model=cfg["model"])
-    return snaptex.clean_reply(snaptex.ask_model(prompt, image_b64), prompt.output), {}
+    return snaptex.sanitize_latex(snaptex.ask_model(image_b64, cfg["model"])), {}
 
 
 def call_ollama(client, cfg, image_b64):
@@ -326,7 +318,7 @@ def main() -> int:
             parser.error(f"{name}: unknown prompt_id '{prompt_id}'")
         merged["prompt"] = prompts.get(prompt_id, DEFAULT_PROMPT).strip()
         if engine == "app":
-            merged["prompt"] = app_prompt().prompt
+            merged["prompt"] = snaptex.PROMPT
         entries[name] = merged
 
     if args.list:

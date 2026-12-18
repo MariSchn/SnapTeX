@@ -16,7 +16,7 @@ It runs on your own machine with <a href="https://ollama.com">Ollama</a>, in abo
   <img src="https://img.shields.io/badge/runs-locally-3FB950" alt="Runs locally">
 </p>
 
-<p align="center"><b><a href="#install">Install</a></b> · <a href="#prompts-and-hotkeys">Prompts</a> · <a href="#choosing-a-model">Models</a> · <a href="bench">Benchmark</a> · <a href="#faq">FAQ</a></p>
+<p align="center"><b><a href="#install">Install</a></b> · <a href="#configuration">Configuration</a> · <a href="#choosing-a-model">Models</a> · <a href="bench">Benchmark</a> · <a href="#faq">FAQ</a></p>
 
 <table>
   <tr>
@@ -47,13 +47,12 @@ It runs on your own machine with <a href="https://ollama.com">Ollama</a>, in abo
 
 Equations in papers, slides and videos can't be copied. Retyping them is slow and error-prone, and the tools that convert screenshots are usually a cloud service with an account and a monthly limit.
 
-SnapTeX is a small script that sits in the background. It turns what you select into text on your clipboard, nothing more: no window, no account, and with Ollama nothing leaves your machine. And because every prompt is yours to write, the same keystroke can give you Markdown notes, a translation or anything else a vision model can do with a screenshot.
+SnapTeX is a small script that sits in the background. It turns what you select into text on your clipboard, nothing more: no window, no account, and with Ollama nothing leaves your machine.
 
 ## Features
 
 - **One keystroke.** On macOS, press the hotkey and select the region. Elsewhere, take a screenshot first and press the hotkey.
-- **Your own prompts.** Each prompt gets its own hotkey and, if it needs one, its own model: equations to LaTeX, notes to Markdown, translations and more.
-- **A picker.** One hotkey lists all prompts, including the ones you don't use often enough to give a hotkey.
+- **Multi-line equations.** Lines come back together, in `align*` or `gather*`.
 - **Try harder.** Run the last snip again on a second model when the first answer is wrong.
 - **Your notation.** Find-and-replace rules apply to every result, so `\mathbb{R}` comes out as your `\R`.
 - **Notifications.** On macOS, see what was copied, or what went wrong, without looking at a terminal.
@@ -93,8 +92,6 @@ On macOS, allow the app you run SnapTeX in (Terminal, iTerm, Cursor, ...) under 
 | Hotkey | What it does |
 | --- | --- |
 | <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>L</kbd> | Equation to LaTeX |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>M</kbd> | Text with math to Markdown |
-| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd> | Pick a prompt from a list (macOS) |
 | <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>R</kbd> | Run the last snip again on a second model |
 
 On macOS, <kbd>Alt</kbd> is <kbd>Option</kbd>. After the hotkey, select the region with the mouse, or press <kbd>Esc</kbd> to cancel. On Windows and Linux, copy a screenshot to the clipboard first (for example with <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>S</kbd>), then press the hotkey.
@@ -109,41 +106,24 @@ To use a different model for one run, pass it to the script: `./scripts/run_olla
 | --- | --- | --- |
 | `API_URL` | OpenAI-compatible API endpoint | `http://localhost:11434/v1` |
 | `API_KEY` | API key for the endpoint | `ollama` |
-| `MODEL_NAME` | Model for prompts that don't name one | [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) |
-| `MAX_TOKENS` | Upper bound on the reply | `1024` |
+| `MODEL_NAME` | Vision model to use | [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) |
+| `MAX_TOKENS` | Upper bound on the reply | `256` |
 
-### Prompts and hotkeys
+### Hotkeys
 
-`config.toml` lists what SnapTeX can do with an image, one `[[prompts]]` entry each. Until you create one, SnapTeX uses [`config.example.toml`](config.example.toml). To change it, copy it first:
+`config.toml` sets the hotkeys and your own notation. Until you create one, SnapTeX uses [`config.example.toml`](config.example.toml). To change it, copy it first:
 
 ```sh
 cp config.example.toml config.toml
 ```
 
 ```toml
-[[prompts]]
-name = "Markdown"
-keys = "ctrl+alt+m"
-prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inline math as $...$ and displayed equations as $$...$$."
-```
-
-| Field | Description |
-| --- | --- |
-| `name` | Shown in the picker, notifications and the terminal |
-| `keys` | Optional hotkey that runs the prompt. Modifiers are `ctrl`, `alt` (`option`), `shift` and `cmd` |
-| `prompt` | What the model is asked to do with the image |
-| `model` | Optional, overrides `MODEL_NAME`. `glm-ocr` only reads text, so a prompt that asks for anything else, like translating, needs a general model such as `qwen3.5:4b` |
-| `output` | `equation` if the reply is a bare LaTeX equation: SnapTeX drops `$` delimiters and stray spaces, and puts lines that came back separately into one `gather*`. `text`, the default, copies the reply as it is, minus a code fence around it |
-
-The top of the file has three more settings:
-
-```toml
+keys = "ctrl+alt+l"
 capture = "snip"   # or "clipboard": convert the image you copied instead
-picker = "ctrl+alt+p"
 retry = { keys = "ctrl+alt+r", model = "qwen3-vl:2b-instruct" }
 ```
 
-Selecting a region needs macOS; elsewhere SnapTeX always uses the clipboard, and the picker is macOS only. `retry` runs the last image and prompt again on `model`.
+Modifiers are `ctrl`, `alt` (`option`), `shift` and `cmd`. Selecting a region needs macOS; elsewhere SnapTeX always uses the clipboard. `retry` runs the last image again on `model`.
 
 Your own notation goes in `[[rules]]`, which SnapTeX applies to every result:
 
@@ -169,7 +149,7 @@ On Apple Silicon, `./scripts/run_mlx.sh` serves GLM-OCR with [mlx-vlm](https://g
 
 ## Choosing a model
 
-The default, `glm-ocr:q8_0`, is a small OCR model, and the fastest and most accurate of the models below on equations. It only reads, though, so prompts that ask for something else need a general model.
+The default, `glm-ocr:q8_0`, is a small OCR model, and the fastest and most accurate of the models below.
 
 | Model | Memory | p50 | p95 | Score | Exact |
 | --- | --- | --- | --- | --- | --- |
@@ -198,7 +178,7 @@ macOS shows them under Script Editor. Allow notifications for Script Editor in *
 That's how models trained on OCR datasets write LaTeX. It compiles, but `glm-ocr` produces it least; if your `MODEL_NAME` is a general model, switch it back, or use the retry hotkey.
 
 **Does it work on Windows and Linux?**
-Yes, with the clipboard: take a screenshot, then press the hotkey. Selecting a region, notifications and the picker are macOS only.
+Yes, with the clipboard: take a screenshot, then press the hotkey. Selecting a region and notifications are macOS only.
 
 ## License
 

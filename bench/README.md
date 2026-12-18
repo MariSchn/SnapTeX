@@ -29,8 +29,8 @@ model = "some-model:7b"
 ```
 
 and run `uv run bench/run.py my-model`. Anything Ollama can serve works out of
-the box, and it runs exactly as SnapTeX runs it: `main.py`'s request, the LaTeX
-prompt from your `config.toml` and the same cleanup of the reply. To vary a
+the box, and it runs exactly as SnapTeX runs it: `main.py`'s request, its
+prompt and the same cleanup of the reply. To vary a
 setting the app fixes, like the context size or the prompt, set
 `engine = "ollama"` and pass the raw `options`. For a different server, set `engine = "openai"` and point `base_url`
 at it — that path speaks plain `/v1/chat/completions`, so mlx-vlm, llama-server,

@@ -7,7 +7,6 @@ import subprocess
 import platform
 import threading
 import tomllib
-from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -23,13 +22,14 @@ load_dotenv()
 API_URL = os.getenv("API_URL", "http://localhost:11434/v1")
 API_KEY = os.getenv("API_KEY", "ollama")
 MODEL_NAME = os.getenv("MODEL_NAME", "glm-ocr:q8_0")
-MAX_TOKENS = int(os.getenv("MAX_TOKENS", "1024"))
-# A conversion takes a few seconds at most; this only stops a hung server
-# from blocking the hotkeys for good.
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "256"))
+# A conversion takes well under a second; this only stops a hung server from
+# blocking the hotkeys for good.
 TIMEOUT = 60
 CLIENT = OpenAI(base_url=API_URL, api_key=API_KEY, timeout=TIMEOUT, max_retries=0)
 IS_MACOS = platform.system() == "Darwin"
 CONFIG_DIR = Path(__file__).parent
+PROMPT = "Convert this equation to LaTeX. Output ONLY the raw LaTeX string. For multi-line equations, use the \\begin{align*} and \\end{align*} environment and make sure that the alignment matches the image."
 
 
 class Capture(StrEnum):
@@ -37,26 +37,11 @@ class Capture(StrEnum):
     CLIPBOARD = "clipboard"
 
 
-class Output(StrEnum):
-    EQUATION = "equation"
-    TEXT = "text"
-
-
-@dataclass(frozen=True)
-class Prompt:
-    name: str
-    prompt: str
-    keys: str | None = None
-    model: str = MODEL_NAME
-    output: Output = Output.TEXT
-
-
 # Page-OCR models transcribe an equation and then keep re-emitting it in
 # fenced blocks until they hit the token cap - with glm-ocr that is the
 # difference between 0.17s and 1.9s. Not "\n$$": glm-ocr writes each line of a
-# multi-line equation as its own $$...$$. No stops on text, where this would
-# cut the reply short at its first code block.
-EQUATION_STOP_SEQUENCES = ["\n```"]
+# multi-line equation as its own $$...$$.
+STOP_SEQUENCES = ["\n```"]
 
 # Ollama allocates the model's full advertised context unless told otherwise:
 # gigabytes of KV cache for a screenshot that needs under 1300 tokens. 4096
@@ -73,7 +58,7 @@ OLLAMA_URL = None
 CAPTURE = Capture.SNIP
 
 BUSY = threading.Lock()
-# The last prompt and image, for the retry hotkey.
+# The last image, for the retry hotkey.
 LAST = None
 # Set in main() from the [[rules]] in config.toml: (pattern, replacement).
 RULES = []
@@ -86,13 +71,6 @@ def load_config() -> dict:
         path = CONFIG_DIR / "config.example.toml"
     with path.open("rb") as f:
         return tomllib.load(f)
-
-
-def parse_prompts(config: dict) -> list[Prompt]:
-    return [
-        Prompt(**{**p, "output": Output(p.get("output", Output.TEXT))})
-        for p in config["prompts"]
-    ]
 
 
 def get_clipboard_image():
@@ -135,28 +113,6 @@ def notify(text: str):
         )
 
 
-# Brings the list to the front, so you can pick with the arrow keys and Enter.
-PICKER_SCRIPT = """on run argv
-activate
-set choice to choose from list argv with title "SnapTeX" default items {item 1 of argv}
-if choice is false then return ""
-return item 1 of choice
-end run"""
-
-
-def pick(prompts: list[Prompt]):
-    """Let the user choose a prompt from a list, then convert with it."""
-    names = [p.name for p in prompts]
-    done = subprocess.run(
-        ["osascript", "-e", PICKER_SCRIPT, "--", *names],
-        capture_output=True,
-        text=True,
-    )
-    name = done.stdout.strip()
-    if name:
-        convert(prompts[names.index(name)])
-
-
 def snip():
     """Let the user select a region of the screen; None if they cancel."""
     from AppKit import NSPasteboard
@@ -185,14 +141,6 @@ def sanitize_latex(latex: str) -> str:
     # It compiles, but it is not what you want to paste into a document.
     latex = re.sub(r"(\\[a-zA-Z]+|[_^])\s+\{", r"\1{", latex)
     return latex.strip()
-
-
-def clean_reply(reply: str, output: Output) -> str:
-    if output is Output.EQUATION:
-        return sanitize_latex(reply)
-    # Models like to wrap the whole reply in a code fence.
-    fenced = re.fullmatch(r"```[a-zA-Z]*\n(.*)\n```", reply.strip(), re.DOTALL)
-    return (fenced[1] if fenced else reply).strip()
 
 
 def compile_rule(rule: dict):
@@ -234,30 +182,29 @@ def ollama_chat(**body) -> dict:
     return r.json()
 
 
-def ask_model(prompt: Prompt, img_str: str) -> str:
-    stop = EQUATION_STOP_SEQUENCES if prompt.output is Output.EQUATION else None
+def ask_model(img_str: str, model: str) -> str:
     if OLLAMA_URL:
         reply = ollama_chat(
-            model=prompt.model,
-            messages=[{"role": "user", "content": prompt.prompt, "images": [img_str]}],
+            model=model,
+            messages=[{"role": "user", "content": PROMPT, "images": [img_str]}],
             # qwen3.5 and gemma4 think by default and would spend the whole
             # token budget on it.
             think=False,
             options={
                 "num_predict": MAX_TOKENS,
                 "temperature": 0,
-                "stop": stop,
+                "stop": STOP_SEQUENCES,
             },
         )
         return reply["message"]["content"]
 
     response = CLIENT.chat.completions.create(
-        model=prompt.model,
+        model=model,
         messages=[
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": prompt.prompt},
+                    {"type": "text", "text": PROMPT},
                     {
                         "type": "image_url",
                         "image_url": {"url": f"data:image/png;base64,{img_str}"},
@@ -267,12 +214,12 @@ def ask_model(prompt: Prompt, img_str: str) -> str:
         ],
         temperature=0,
         max_tokens=MAX_TOKENS,
-        stop=stop,
+        stop=STOP_SEQUENCES,
     )
     return response.choices[0].message.content or ""
 
 
-def convert(prompt: Prompt):
+def convert():
     global LAST
     if CAPTURE is Capture.SNIP and IS_MACOS:
         img = snip()
@@ -286,30 +233,27 @@ def convert(prompt: Prompt):
 
     buffered = io.BytesIO()
     img.convert("RGB").save(buffered, format="PNG")
-    LAST = (prompt, base64.b64encode(buffered.getvalue()).decode("utf-8"))
-    run_prompt(*LAST)
+    LAST = base64.b64encode(buffered.getvalue()).decode("utf-8")
+    run_model(LAST, MODEL_NAME)
 
 
 def retry(model: str):
     if LAST is None:
         notify("Nothing to retry yet.")
         return
-    prompt, img_str = LAST
-    run_prompt(
-        replace(prompt, name=f"{prompt.name} with {model}", model=model), img_str
-    )
+    run_model(LAST, model)
 
 
-def run_prompt(prompt: Prompt, img_str: str):
+def run_model(img_str: str, model: str):
     start_time = time.perf_counter()
-    result = apply_rules(clean_reply(ask_model(prompt, img_str), prompt.output))
+    result = apply_rules(sanitize_latex(ask_model(img_str, model)))
     if not result:
         notify("The model returned nothing, leaving the clipboard as it was.")
         return
     pyperclip.copy(result)
 
     end_time = time.perf_counter()
-    notify(f"Copied {prompt.name} ({end_time - start_time:.2f}s): {result}")
+    notify(f"Copied ({model}, {end_time - start_time:.2f}s): {result}")
 
 
 def on_hotkey(job, *args):
@@ -364,7 +308,6 @@ def main():
     config = load_config()
     CAPTURE = Capture(config.get("capture", Capture.SNIP))
     RULES = [compile_rule(r) for r in config.get("rules", [])]
-    prompts = parse_prompts(config)
     OLLAMA_URL = find_ollama()
     if OLLAMA_URL:
         print(f"[SnapTeX] Loading {MODEL_NAME}...")
@@ -382,12 +325,8 @@ def main():
             print(
                 "[SnapTeX] Snipping needs Screen Recording permission. Allow the app you run SnapTeX in under System Settings > Privacy & Security > Screen & System Audio Recording, then restart that app."
             )
-    bound = [p for p in prompts if p.keys]
-    hotkeys = {to_pynput_hotkey(p.keys): partial(on_hotkey, convert, p) for p in bound}
-    listening = [f"{p.keys} ({p.name})" for p in bound]
-    if "picker" in config and IS_MACOS:
-        hotkeys[to_pynput_hotkey(config["picker"])] = partial(on_hotkey, pick, prompts)
-        listening.append(f"{config['picker']} (picker)")
+    hotkeys = {to_pynput_hotkey(config["keys"]): partial(on_hotkey, convert)}
+    listening = [config["keys"]]
     if "retry" in config:
         keys, model = config["retry"]["keys"], config["retry"]["model"]
         hotkeys[to_pynput_hotkey(keys)] = partial(on_hotkey, retry, model)
