@@ -18,8 +18,8 @@ SHORTCUTS = [s.strip() for s in os.getenv("SHORTCUTS", "ctrl+alt+l").split(",")]
 MAX_TOKENS = int(os.getenv("MAX_TOKENS", "256"))
 CLIENT = OpenAI(base_url=API_URL, api_key=API_KEY)
 IS_MACOS = platform.system() == "Darwin"
+PROMPT = "Convert this equation to LaTeX. Output ONLY the raw LaTeX string. For multi-line equations, use the \\begin{align*} and \\end{align*} environment and make sure that the alignment matches the image."
 
-PROMPT = "Convert this equation to LaTeX. Output ONLY the raw LaTeX string."
 
 # Page-OCR models transcribe the equation and then keep re-emitting it in
 # fenced blocks until they hit the token cap - with glm-ocr that is the
@@ -34,7 +34,9 @@ def get_clipboard_image():
         from PIL import Image
 
         pb = NSPasteboard.generalPasteboard()
-        data = pb.dataForType_(NSPasteboardTypePNG) or pb.dataForType_(NSPasteboardTypeTIFF)
+        data = pb.dataForType_(NSPasteboardTypePNG) or pb.dataForType_(
+            NSPasteboardTypeTIFF
+        )
         if data is None:
             return None
         return Image.open(io.BytesIO(data.bytes().tobytes()))
@@ -82,6 +84,7 @@ def convert_screenshot_to_latex():
             temperature=0,
             max_tokens=MAX_TOKENS,
             stop=STOP_SEQUENCES,
+            reasoning_effort="none",
         )
     except Exception as e:
         print(f"Error: {e}")

@@ -13,5 +13,7 @@ if ! ollama list >/dev/null 2>&1; then
     until ollama list >/dev/null 2>&1; do sleep 1; done
 fi
 
+echo running model "$MODEL"
+
 ollama pull "$MODEL"
 MODEL_NAME="$MODEL" uv run main.py
