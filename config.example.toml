@@ -22,3 +22,8 @@ prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inli
 name = "Translate to English"
 prompt = "Translate the text in this image to English. Output ONLY the translation and keep math as LaTeX."
 model = "qwen3.5:4b"
+
+# Your own notation, applied to every result. Remove the # to turn it on.
+# [[rules]]
+# find = '\mathbb{R}'
+# replace = '\R'

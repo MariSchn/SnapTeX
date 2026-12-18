@@ -74,6 +74,8 @@ CAPTURE = Capture.SNIP
 BUSY = threading.Lock()
 # The last prompt and image, for the retry hotkey.
 LAST = None
+# Set in main() from the [[rules]] in config.toml: (pattern, replacement).
+RULES = []
 
 
 def load_config() -> dict:
@@ -181,6 +183,19 @@ def clean_reply(reply: str, output: Output) -> str:
     return (fenced[1] if fenced else reply).strip()
 
 
+def compile_rule(rule: dict):
+    find = rule["find"]
+    # A rule for \R must not turn \Rightarrow into \mathbb{R}ightarrow.
+    boundary = "(?![a-zA-Z])" if find[-1].isalpha() else ""
+    return re.compile(re.escape(find) + boundary), rule["replace"]
+
+
+def apply_rules(text: str) -> str:
+    for pattern, replacement in RULES:
+        text = pattern.sub(lambda _: replacement, text)
+    return text
+
+
 def find_ollama() -> str | None:
     """The server's root URL if API_URL points at Ollama, else None."""
     root = API_URL.rstrip("/").removesuffix("/v1")
@@ -275,7 +290,7 @@ def retry(model: str):
 
 def run_prompt(prompt: Prompt, img_str: str):
     start_time = time.perf_counter()
-    result = clean_reply(ask_model(prompt, img_str), prompt.output)
+    result = apply_rules(clean_reply(ask_model(prompt, img_str), prompt.output))
     if not result:
         notify("The model returned nothing, leaving the clipboard as it was.")
         return
@@ -333,9 +348,10 @@ class GlobalHotKeys(keyboard.GlobalHotKeys):
 
 
 def main():
-    global OLLAMA_URL, CAPTURE
+    global OLLAMA_URL, CAPTURE, RULES
     config = load_config()
     CAPTURE = Capture(config.get("capture", Capture.SNIP))
+    RULES = [compile_rule(r) for r in config.get("rules", [])]
     prompts = [
         Prompt(**{**p, "output": Output(p.get("output", Output.TEXT))})
         for p in config["prompts"]

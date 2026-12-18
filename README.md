@@ -153,6 +153,17 @@ runs the last image and prompt again on `model`. In the benchmark below,
 `qwen3-vl:2b-instruct` is the most accurate model, at about four times the
 latency of `glm-ocr`.
 
+Your own notation goes in `[[rules]]`, which SnapTeX applies to every result:
+
+```toml
+[[rules]]
+find = '\mathbb{R}'
+replace = '\R'
+```
+
+`find` is matched literally. When it ends in a letter, it doesn't match the
+start of a longer command, so this rule leaves `\Rightarrow` alone.
+
 ## Choosing a model
 
 The default is `glm-ocr:q8_0`, which converts a typical equation in **0.17s**
