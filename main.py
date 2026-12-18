@@ -5,6 +5,11 @@ import sys
 import base64
 import platform
 import threading
+import tomllib
+from dataclasses import dataclass
+from enum import StrEnum
+from functools import partial
+from pathlib import Path
 import httpx
 import pyperclip
 from pynput import keyboard
@@ -17,21 +22,34 @@ load_dotenv()
 API_URL = os.getenv("API_URL", "http://localhost:11434/v1")
 API_KEY = os.getenv("API_KEY", "ollama")
 MODEL_NAME = os.getenv("MODEL_NAME", "glm-ocr:q8_0")
-SHORTCUTS = [s.strip() for s in os.getenv("SHORTCUTS", "ctrl+alt+l").split(",")]
-MAX_TOKENS = int(os.getenv("MAX_TOKENS", "256"))
-# A conversion takes well under a second; this only stops a hung server from
-# blocking the hotkey for good.
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "1024"))
+# A conversion takes a few seconds at most; this only stops a hung server
+# from blocking the hotkeys for good.
 TIMEOUT = 60
 CLIENT = OpenAI(base_url=API_URL, api_key=API_KEY, timeout=TIMEOUT, max_retries=0)
 IS_MACOS = platform.system() == "Darwin"
-PROMPT = "Convert this equation to LaTeX. Output ONLY the raw LaTeX string. For multi-line equations, use the \\begin{align*} and \\end{align*} environment and make sure that the alignment matches the image."
+CONFIG_DIR = Path(__file__).parent
 
 
-# Page-OCR models transcribe the equation and then keep re-emitting it in
+class Output(StrEnum):
+    EQUATION = "equation"
+    TEXT = "text"
+
+
+@dataclass(frozen=True)
+class Prompt:
+    name: str
+    prompt: str
+    keys: str | None = None
+    model: str = MODEL_NAME
+    output: Output = Output.TEXT
+
+
+# Page-OCR models transcribe an equation and then keep re-emitting it in
 # fenced blocks until they hit the token cap - with glm-ocr that is the
-# difference between 0.17s and 1.9s. Harmless for models that stop by
-# themselves.
-STOP_SEQUENCES = ["\n```", "\n$$"]
+# difference between 0.17s and 1.9s. They stop by themselves on text, where
+# these would cut the reply short at its first code block or display equation.
+EQUATION_STOP_SEQUENCES = ["\n```", "\n$$"]
 
 # Ollama allocates the model's full advertised context unless told otherwise:
 # gigabytes of KV cache for a screenshot that needs under 1300 tokens. 4096
@@ -45,6 +63,15 @@ KEEP_ALIVE = "1h"
 OLLAMA_URL = None
 
 BUSY = threading.Lock()
+
+
+def load_config() -> dict:
+    path = CONFIG_DIR / "config.toml"
+    if not path.exists():
+        print("[SnapTeX] No config.toml, using config.example.toml")
+        path = CONFIG_DIR / "config.example.toml"
+    with path.open("rb") as f:
+        return tomllib.load(f)
 
 
 def get_clipboard_image():
@@ -75,6 +102,14 @@ def sanitize_latex(latex: str) -> str:
     return latex.strip()
 
 
+def clean_reply(reply: str, output: Output) -> str:
+    if output is Output.EQUATION:
+        return sanitize_latex(reply)
+    # Models like to wrap the whole reply in a code fence.
+    fenced = re.fullmatch(r"```[a-zA-Z]*\n(.*)\n```", reply.strip(), re.DOTALL)
+    return (fenced[1] if fenced else reply).strip()
+
+
 def find_ollama() -> str | None:
     """The server's root URL if API_URL points at Ollama, else None."""
     root = API_URL.rstrip("/").removesuffix("/v1")
@@ -89,7 +124,6 @@ def ollama_chat(**body) -> dict:
     r = httpx.post(
         f"{OLLAMA_URL}/api/chat",
         json={
-            "model": MODEL_NAME,
             "stream": False,
             "keep_alive": KEEP_ALIVE,
             **body,
@@ -102,28 +136,30 @@ def ollama_chat(**body) -> dict:
     return r.json()
 
 
-def ask_model(img_str: str) -> str:
+def ask_model(prompt: Prompt, img_str: str) -> str:
+    stop = EQUATION_STOP_SEQUENCES if prompt.output is Output.EQUATION else None
     if OLLAMA_URL:
         reply = ollama_chat(
-            messages=[{"role": "user", "content": PROMPT, "images": [img_str]}],
+            model=prompt.model,
+            messages=[{"role": "user", "content": prompt.prompt, "images": [img_str]}],
             # qwen3.5 and gemma4 think by default and would spend the whole
             # token budget on it.
             think=False,
             options={
                 "num_predict": MAX_TOKENS,
                 "temperature": 0,
-                "stop": STOP_SEQUENCES,
+                "stop": stop,
             },
         )
         return reply["message"]["content"]
 
     response = CLIENT.chat.completions.create(
-        model=MODEL_NAME,
+        model=prompt.model,
         messages=[
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": PROMPT},
+                    {"type": "text", "text": prompt.prompt},
                     {
                         "type": "image_url",
                         "image_url": {"url": f"data:image/png;base64,{img_str}"},
@@ -133,12 +169,12 @@ def ask_model(img_str: str) -> str:
         ],
         temperature=0,
         max_tokens=MAX_TOKENS,
-        stop=STOP_SEQUENCES,
+        stop=stop,
     )
     return response.choices[0].message.content or ""
 
 
-def convert_screenshot_to_latex():
+def convert(prompt: Prompt):
     start_time = time.perf_counter()
 
     img = get_clipboard_image()
@@ -150,30 +186,30 @@ def convert_screenshot_to_latex():
     img.convert("RGB").save(buffered, format="PNG")
     img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
 
-    latex_result = sanitize_latex(ask_model(img_str))
-    if not latex_result:
+    result = clean_reply(ask_model(prompt, img_str), prompt.output)
+    if not result:
         print("The model returned nothing, leaving the clipboard as it was.")
         return
-    pyperclip.copy(latex_result)
+    pyperclip.copy(result)
 
     end_time = time.perf_counter()
     print(
-        f"Converted in {end_time - start_time:.2f} seconds. Result (copied to clipboard): {latex_result}"
+        f"[{prompt.name}] Converted in {end_time - start_time:.2f} seconds. Result (copied to clipboard): {result}"
     )
 
 
-def on_hotkey():
+def on_hotkey(job, *args):
     # pynput calls this on its listener thread, which on Windows holds up
     # keyboard input in every app until it returns.
     if not BUSY.acquire(blocking=False):
         print("Still converting the last image, ignoring the hotkey.")
         return
-    threading.Thread(target=convert_in_background, daemon=True).start()
+    threading.Thread(target=run_in_background, args=(job, *args), daemon=True).start()
 
 
-def convert_in_background():
+def run_in_background(job, *args):
     try:
-        convert_screenshot_to_latex()
+        job(*args)
     except Exception as e:
         print(f"Error: {e}")
     finally:
@@ -211,16 +247,24 @@ class GlobalHotKeys(keyboard.GlobalHotKeys):
 
 def main():
     global OLLAMA_URL
+    config = load_config()
+    prompts = [
+        Prompt(**{**p, "output": Output(p.get("output", Output.TEXT))})
+        for p in config["prompts"]
+    ]
     OLLAMA_URL = find_ollama()
     if OLLAMA_URL:
         print(f"[SnapTeX] Loading {MODEL_NAME}...")
         try:
             # An empty chat only loads the model, so the first conversion is fast.
-            ollama_chat(messages=[])
+            ollama_chat(model=MODEL_NAME, messages=[])
         except RuntimeError as e:
             sys.exit(f"[SnapTeX] {e}")
-    hotkeys = {to_pynput_hotkey(s): on_hotkey for s in SHORTCUTS}
-    print(f"[SnapTeX] Listening for: {', '.join(SHORTCUTS)}")
+    bound = [p for p in prompts if p.keys]
+    hotkeys = {to_pynput_hotkey(p.keys): partial(on_hotkey, convert, p) for p in bound}
+    print(
+        f"[SnapTeX] Listening for: {', '.join(f'{p.keys} ({p.name})' for p in bound)}"
+    )
     with GlobalHotKeys(hotkeys) as listener:
         listener.join()
 

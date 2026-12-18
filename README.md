@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 
-Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey, and SnapTeX converts the image in your clipboard to a LaTeX string and copies it back, ready to paste.
+Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey, and SnapTeX converts the image in your clipboard to LaTeX, Markdown or whatever else you write a prompt for, and copies it back, ready to paste.
 
 
 ## Features
@@ -11,14 +11,14 @@ Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey,
 - **Hotkey-triggered** — capture a screenshot, press a key, get LaTeX
 - **Clipboard integration** — reads images and writes LaTeX, no file juggling
 - **Any OpenAI-compatible API** — works with [Ollama](https://ollama.com), [OpenAI](https://platform.openai.com), [OpenRouter](https://openrouter.ai), and more
-- **Configurable shortcuts** — register one or multiple hotkeys
+- **Your own prompts** — each with its own hotkey and model: equations to LaTeX, notes to Markdown, translations, ...
 - **Lightweight** — runs quietly in the background with no GUI
 
 ## How It Works
 
 1. Take a screenshot of an equation (e.g. with Snipping Tool or `Win+Shift+S`).
-2. Press **Ctrl+Alt+L** (configurable).
-3. SnapTeX sends the clipboard image to a VLM and copies the resulting LaTeX to your clipboard.
+2. Press **Ctrl+Alt+L** for LaTeX or **Ctrl+Alt+M** for Markdown (configurable).
+3. SnapTeX sends the clipboard image to a VLM and copies the result to your clipboard.
 
 ## Setup
 
@@ -44,6 +44,8 @@ Screenshot to LaTeX converter powered by Vision-Language Models. Press a hotkey,
    ```
 
 3. Edit `.env` with your settings (see [Configuration](#configuration) for details).
+
+4. Optionally, copy `config.example.toml` to `config.toml` to change the prompts and hotkeys.
 
 ## Usage
 
@@ -84,15 +86,14 @@ Two variants apply the settings from the benchmark (see [Choosing a model](#choo
 
 ## Configuration
 
-All configuration is done through the `.env` file:
+`.env` sets the server and the default model:
 
 | Variable     | Description                         | Default                          |
 | ------------ | ----------------------------------- | -------------------------------- |
 | `API_URL`    | OpenAI-compatible API endpoint      | `http://localhost:11434/v1`      |
 | `API_KEY`    | API key for the endpoint            | `ollama`                         |
-| `MODEL_NAME` | VLM model to use                    | [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) |
-| `SHORTCUTS`  | Comma-separated hotkeys to register | `ctrl+alt+l`                     |
-| `MAX_TOKENS` | Upper bound on the reply            | `256`                            |
+| `MODEL_NAME` | VLM for prompts that don't name one | [`glm-ocr:q8_0`](https://ollama.com/library/glm-ocr) |
+| `MAX_TOKENS` | Upper bound on the reply            | `1024`                           |
 
 ### Example: Using Ollama (local)
 
@@ -100,7 +101,6 @@ All configuration is done through the `.env` file:
 API_URL="http://127.0.0.1:11434/v1"
 API_KEY="ollama"
 MODEL_NAME="glm-ocr:q8_0"
-SHORTCUTS="ctrl+alt+l"
 ```
 
 ### Example: Using OpenAI API
@@ -109,8 +109,29 @@ SHORTCUTS="ctrl+alt+l"
 API_URL="https://api.openai.com/v1"
 API_KEY="sk-..."
 MODEL_NAME="gpt-5"
-SHORTCUTS="ctrl+alt+l"
 ```
+
+### Prompts and hotkeys
+
+`config.toml` lists what SnapTeX can do with an image, one `[[prompts]]` entry
+each. Without a `config.toml`, SnapTeX uses
+[`config.example.toml`](config.example.toml): LaTeX, Markdown, and a
+translation into English.
+
+```toml
+[[prompts]]
+name = "Markdown"
+keys = "ctrl+alt+m"
+prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inline math as $...$ and displayed equations as $$...$$."
+```
+
+| Field | Description |
+| --- | --- |
+| `name` | Shown in the terminal |
+| `keys` | Hotkey that runs the prompt. Modifiers are `ctrl`, `alt` (`option`), `shift` and `cmd` |
+| `prompt` | What the model is asked to do with the image |
+| `model` | Optional, overrides `MODEL_NAME`. `glm-ocr` only reads text, so a prompt that asks for anything else, like translating, needs a general model such as `qwen3.5:4b` |
+| `output` | `equation` if the reply is a bare LaTeX equation: SnapTeX drops `$` delimiters and stray spaces. `text`, the default, copies the reply as it is, minus a code fence around it |
 
 ## Choosing a model
 
