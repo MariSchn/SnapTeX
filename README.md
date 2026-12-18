@@ -68,10 +68,8 @@ Two variants apply the settings from the benchmark (see [Choosing a model](#choo
 
 | Script | What it does |
 | --- | --- |
-| `run_ollama_optimized.sh` / `.bat` | `glm-ocr:q8_0` with `OLLAMA_CONTEXT_LENGTH=2048` — same speed as the plain script, ~1.2 GB resident instead of ~18 GB |
+| `run_ollama_optimized.sh` / `.bat` | Always `glm-ocr:q8_0`, the benchmark's pick, whatever `.env` says |
 | `run_mlx.sh` | GLM-OCR on MLX, roughly twice as fast. Apple Silicon only, needs `pip install mlx-vlm` |
-
-The memory saving only applies to a server the script starts itself. If you already run Ollama as a background service, set `OLLAMA_CONTEXT_LENGTH` there instead.
 
 ### Manual Start
 
@@ -178,9 +176,11 @@ faster. `MAX_TOKENS` alone doesn't fix it — it just caps the waste.
 
 **Context length.** Ollama allocates the model's full advertised context unless
 you tell it not to. For Qwen3-VL that's 262144 tokens, or **24 GB of KV cache
-for a 3.3 GB model**. A screenshot needs under 2048. The launcher scripts set
-`OLLAMA_CONTEXT_LENGTH=2048`; if you run Ollama as a background service, set it
-there instead.
+for a 3.3 GB model**. A screenshot needs under 2048. SnapTeX asks Ollama for a
+4096-token context, which leaves room for longer replies and holds however
+Ollama was started. It also keeps the model loaded for an hour after each
+conversion instead of Ollama's 5 minutes, because reloading it made the next
+conversion take up to 3s instead of 0.1s.
 
 ### Ollama vs MLX
 

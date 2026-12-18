@@ -1,9 +1,11 @@
 import io
 import os
 import re
+import sys
 import base64
 import platform
 import threading
+import httpx
 import pyperclip
 from pynput import keyboard
 import time
@@ -30,6 +32,17 @@ PROMPT = "Convert this equation to LaTeX. Output ONLY the raw LaTeX string. For 
 # difference between 0.17s and 1.9s. Harmless for models that stop by
 # themselves.
 STOP_SEQUENCES = ["\n```", "\n$$"]
+
+# Ollama allocates the model's full advertised context unless told otherwise:
+# gigabytes of KV cache for a screenshot that needs under 1300 tokens. 4096
+# leaves room for longer replies.
+NUM_CTX = 4096
+# Ollama unloads a model after 5 idle minutes, and reloading it turns a 0.1s
+# conversion into a 3s one. Conversions come in bursts, so hold it longer.
+KEEP_ALIVE = "1h"
+# Set in main() when API_URL points at Ollama. Its OpenAI endpoint ignores
+# num_ctx, so SnapTeX talks to Ollama through the native API instead.
+OLLAMA_URL = None
 
 BUSY = threading.Lock()
 
@@ -62,6 +75,69 @@ def sanitize_latex(latex: str) -> str:
     return latex.strip()
 
 
+def find_ollama() -> str | None:
+    """The server's root URL if API_URL points at Ollama, else None."""
+    root = API_URL.rstrip("/").removesuffix("/v1")
+    try:
+        r = httpx.get(f"{root}/api/version", timeout=5)
+    except httpx.TransportError as e:
+        sys.exit(f"[SnapTeX] Can't reach {API_URL}: {e}")
+    return root if r.is_success else None
+
+
+def ollama_chat(**body) -> dict:
+    r = httpx.post(
+        f"{OLLAMA_URL}/api/chat",
+        json={
+            "model": MODEL_NAME,
+            "stream": False,
+            "keep_alive": KEEP_ALIVE,
+            **body,
+            "options": {"num_ctx": NUM_CTX, **body.get("options", {})},
+        },
+        timeout=TIMEOUT,
+    )
+    if r.is_error:
+        raise RuntimeError(f"Ollama: {r.text}")
+    return r.json()
+
+
+def ask_model(img_str: str) -> str:
+    if OLLAMA_URL:
+        reply = ollama_chat(
+            messages=[{"role": "user", "content": PROMPT, "images": [img_str]}],
+            # qwen3.5 and gemma4 think by default and would spend the whole
+            # token budget on it.
+            think=False,
+            options={
+                "num_predict": MAX_TOKENS,
+                "temperature": 0,
+                "stop": STOP_SEQUENCES,
+            },
+        )
+        return reply["message"]["content"]
+
+    response = CLIENT.chat.completions.create(
+        model=MODEL_NAME,
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": PROMPT},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{img_str}"},
+                    },
+                ],
+            }
+        ],
+        temperature=0,
+        max_tokens=MAX_TOKENS,
+        stop=STOP_SEQUENCES,
+    )
+    return response.choices[0].message.content or ""
+
+
 def convert_screenshot_to_latex():
     start_time = time.perf_counter()
 
@@ -74,31 +150,7 @@ def convert_screenshot_to_latex():
     img.convert("RGB").save(buffered, format="PNG")
     img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
 
-    try:
-        response = CLIENT.chat.completions.create(
-            model=MODEL_NAME,
-            messages=[
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": PROMPT},
-                        {
-                            "type": "image_url",
-                            "image_url": {"url": f"data:image/png;base64,{img_str}"},
-                        },
-                    ],
-                }
-            ],
-            temperature=0,
-            max_tokens=MAX_TOKENS,
-            stop=STOP_SEQUENCES,
-            reasoning_effort="none",
-        )
-    except Exception as e:
-        print(f"Error: {e}")
-        return
-
-    latex_result = sanitize_latex(response.choices[0].message.content or "")
+    latex_result = sanitize_latex(ask_model(img_str))
     if not latex_result:
         print("The model returned nothing, leaving the clipboard as it was.")
         return
@@ -158,6 +210,15 @@ class GlobalHotKeys(keyboard.GlobalHotKeys):
 
 
 def main():
+    global OLLAMA_URL
+    OLLAMA_URL = find_ollama()
+    if OLLAMA_URL:
+        print(f"[SnapTeX] Loading {MODEL_NAME}...")
+        try:
+            # An empty chat only loads the model, so the first conversion is fast.
+            ollama_chat(messages=[])
+        except RuntimeError as e:
+            sys.exit(f"[SnapTeX] {e}")
     hotkeys = {to_pynput_hotkey(s): on_hotkey for s in SHORTCUTS}
     print(f"[SnapTeX] Listening for: {', '.join(SHORTCUTS)}")
     with GlobalHotKeys(hotkeys) as listener:
