@@ -2,6 +2,8 @@
 # Copy this file to config.toml to change them.
 
 capture = "snip"  # or "clipboard"
+# Opens a list of all prompts, including those without a hotkey (macOS only).
+picker = "ctrl+alt+p"
 
 [[prompts]]
 name = "LaTeX"
@@ -16,6 +18,5 @@ prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inli
 
 [[prompts]]
 name = "Translate to English"
-keys = "ctrl+alt+e"
 prompt = "Translate the text in this image to English. Output ONLY the translation and keep math as LaTeX."
 model = "qwen3.5:4b"

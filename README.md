@@ -121,7 +121,7 @@ MODEL_NAME="gpt-5"
 `config.toml` lists what SnapTeX can do with an image, one `[[prompts]]` entry
 each. Without a `config.toml`, SnapTeX uses
 [`config.example.toml`](config.example.toml): LaTeX, Markdown, and a
-translation into English.
+translation into English that only the picker offers.
 
 ```toml
 [[prompts]]
@@ -133,7 +133,7 @@ prompt = "Transcribe this text to Markdown. Output ONLY the Markdown. Write inli
 | Field | Description |
 | --- | --- |
 | `name` | Shown in the terminal |
-| `keys` | Hotkey that runs the prompt. Modifiers are `ctrl`, `alt` (`option`), `shift` and `cmd` |
+| `keys` | Optional hotkey that runs the prompt. Modifiers are `ctrl`, `alt` (`option`), `shift` and `cmd` |
 | `prompt` | What the model is asked to do with the image |
 | `model` | Optional, overrides `MODEL_NAME`. `glm-ocr` only reads text, so a prompt that asks for anything else, like translating, needs a general model such as `qwen3.5:4b` |
 | `output` | `equation` if the reply is a bare LaTeX equation: SnapTeX drops `$` delimiters and stray spaces. `text`, the default, copies the reply as it is, minus a code fence around it |
@@ -142,6 +142,10 @@ With `capture = "snip"`, the default, a hotkey lets you select a region of the
 screen; the first time, macOS asks you to allow Screen Recording for your
 terminal. With `capture = "clipboard"`, and always outside macOS, SnapTeX
 converts the image you copied instead.
+
+On macOS, `picker = "ctrl+alt+p"` opens a list of all prompts, including those
+without a hotkey. Pick one with the arrow keys and Enter, then select the
+region.
 
 ## Choosing a model
 

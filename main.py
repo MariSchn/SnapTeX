@@ -123,6 +123,28 @@ def notify(text: str):
         )
 
 
+# Brings the list to the front, so you can pick with the arrow keys and Enter.
+PICKER_SCRIPT = """on run argv
+activate
+set choice to choose from list argv with title "SnapTeX" default items {item 1 of argv}
+if choice is false then return ""
+return item 1 of choice
+end run"""
+
+
+def pick(prompts: list[Prompt]):
+    """Let the user choose a prompt from a list, then convert with it."""
+    names = [p.name for p in prompts]
+    done = subprocess.run(
+        ["osascript", "-e", PICKER_SCRIPT, "--", *names],
+        capture_output=True,
+        text=True,
+    )
+    name = done.stdout.strip()
+    if name:
+        convert(prompts[names.index(name)])
+
+
 def snip():
     """Let the user select a region of the screen; None if they cancel."""
     from AppKit import NSPasteboard
@@ -312,9 +334,11 @@ def main():
             sys.exit(f"[SnapTeX] {e}")
     bound = [p for p in prompts if p.keys]
     hotkeys = {to_pynput_hotkey(p.keys): partial(on_hotkey, convert, p) for p in bound}
-    print(
-        f"[SnapTeX] Listening for: {', '.join(f'{p.keys} ({p.name})' for p in bound)}"
-    )
+    listening = [f"{p.keys} ({p.name})" for p in bound]
+    if "picker" in config and IS_MACOS:
+        hotkeys[to_pynput_hotkey(config["picker"])] = partial(on_hotkey, pick, prompts)
+        listening.append(f"{config['picker']} (picker)")
+    print(f"[SnapTeX] Listening for: {', '.join(listening)}")
     with GlobalHotKeys(hotkeys) as listener:
         listener.join()
 
