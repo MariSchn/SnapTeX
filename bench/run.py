@@ -22,12 +22,15 @@ import subprocess
 import sys
 import time
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import main as snaptex  # noqa: E402
 from latexscore import score  # noqa: E402
 
 BENCH_DIR = Path(__file__).parent
@@ -62,6 +65,19 @@ def encode_image(path: Path, max_px: int | None, min_px: int | None) -> str:
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode()
+
+
+def app_prompt() -> snaptex.Prompt:
+    """The first equation prompt of the config SnapTeX itself would load."""
+    prompts = snaptex.parse_prompts(snaptex.load_config())
+    return next(p for p in prompts if p.output is snaptex.Output.EQUATION)
+
+
+def call_app(client, cfg, image_b64):
+    """Exactly what SnapTeX does: main.py's request to Ollama and its cleanup."""
+    snaptex.OLLAMA_URL = cfg["base_url"].rstrip("/")
+    prompt = replace(app_prompt(), model=cfg["model"])
+    return snaptex.clean_reply(snaptex.ask_model(prompt, image_b64), prompt.output), {}
 
 
 def call_ollama(client, cfg, image_b64):
@@ -118,7 +134,7 @@ def call_openai(client, cfg, image_b64):
     }
 
 
-CALLERS = {"ollama": call_ollama, "openai": call_openai}
+CALLERS = {"app": call_app, "ollama": call_ollama, "openai": call_openai}
 
 
 def reset_model(cfg) -> None:
@@ -132,13 +148,13 @@ def reset_model(cfg) -> None:
     second over the same corpus looks three times faster than the one before
     it.
     """
-    if cfg.get("engine") == "ollama":
+    if cfg.get("engine") in ("app", "ollama"):
         subprocess.run(["ollama", "stop", cfg["model"]], capture_output=True)
 
 
 def resident_size_mb(cfg) -> float | None:
     """How much memory the model is actually holding, per `ollama ps`."""
-    if cfg.get("engine") != "ollama":
+    if cfg.get("engine") not in ("app", "ollama"):
         return None
     try:
         out = subprocess.run(
@@ -309,6 +325,8 @@ def main() -> int:
         if prompt_id and prompt_id not in prompts:
             parser.error(f"{name}: unknown prompt_id '{prompt_id}'")
         merged["prompt"] = prompts.get(prompt_id, DEFAULT_PROMPT).strip()
+        if engine == "app":
+            merged["prompt"] = app_prompt().prompt
         entries[name] = merged
 
     if args.list:

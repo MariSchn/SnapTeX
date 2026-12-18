@@ -88,6 +88,13 @@ def load_config() -> dict:
         return tomllib.load(f)
 
 
+def parse_prompts(config: dict) -> list[Prompt]:
+    return [
+        Prompt(**{**p, "output": Output(p.get("output", Output.TEXT))})
+        for p in config["prompts"]
+    ]
+
+
 def get_clipboard_image():
     if IS_MACOS:
         from AppKit import NSPasteboard, NSPasteboardTypePNG, NSPasteboardTypeTIFF
@@ -357,10 +364,7 @@ def main():
     config = load_config()
     CAPTURE = Capture(config.get("capture", Capture.SNIP))
     RULES = [compile_rule(r) for r in config.get("rules", [])]
-    prompts = [
-        Prompt(**{**p, "output": Output(p.get("output", Output.TEXT))})
-        for p in config["prompts"]
-    ]
+    prompts = parse_prompts(config)
     OLLAMA_URL = find_ollama()
     if OLLAMA_URL:
         print(f"[SnapTeX] Loading {MODEL_NAME}...")
