@@ -89,6 +89,16 @@ You need [Python 3.12](https://www.python.org/downloads/) or later, [uv](https:/
 
 On macOS, allow the app you run SnapTeX in (Terminal, iTerm, Cursor, ...) under **System Settings › Privacy & Security**: **Input Monitoring** for the hotkeys and **Screen & System Audio Recording** for selecting a region. Restart that app afterwards.
 
+### Start at login
+
+On macOS, SnapTeX can run in the background instead, starting whenever you log in, with no terminal open:
+
+```sh
+./scripts/login_item.sh install
+```
+
+macOS then asks for both permissions again, this time for `python3.12`. Allow it in both places, then run `./scripts/login_item.sh restart`, which also picks up changes to `.env` and `config.toml`. Ollama has to start at login too: the Ollama app does, and with Homebrew, run `brew services start ollama`. Don't also start SnapTeX in a terminal while it runs, or both copies react to the hotkey. Its output goes to `~/Library/Logs/SnapTeX.log`, and `./scripts/login_item.sh uninstall` removes it.
+
 ## Usage
 
 | Hotkey | What it does |
@@ -168,7 +178,7 @@ With Ollama or mlx-vlm, screenshots never leave your machine, and SnapTeX keeps 
 ## FAQ
 
 **The hotkey does nothing.**
-On macOS, allow the app you run SnapTeX in under **Input Monitoring** and restart it. The line "This process is not trusted!" at startup is about Accessibility, which SnapTeX doesn't need.
+On macOS, allow the app you run SnapTeX in, or `python3.12` for the login item, under **Input Monitoring** and restart it. The line "This process is not trusted!" at startup is about Accessibility, which SnapTeX doesn't need.
 
 **Selecting a region fails with "could not create image from rect".**
 The app you run SnapTeX in needs **Screen & System Audio Recording** permission. Allow it, then restart the app.
