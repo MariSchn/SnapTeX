@@ -334,14 +334,20 @@ def main():
             ollama_chat(model=MODEL_NAME, messages=[])
         except RuntimeError as e:
             sys.exit(f"[SnapTeX] {e}")
-    if CAPTURE is Capture.SNIP and IS_MACOS:
+    if IS_MACOS:
         import Quartz
 
-        # Shows macOS's prompt the first time. Without the permission,
+        # Each shows macOS's prompt the first time, and a notification, not a
+        # print, reaches you when SnapTeX runs as a login item. Without Input
+        # Monitoring the hotkeys silently do nothing; without Screen Recording,
         # screencapture fails with "could not create image from rect".
-        if not Quartz.CGRequestScreenCaptureAccess():
-            print(
-                "[SnapTeX] Snipping needs Screen Recording permission. Allow the app you run SnapTeX in under System Settings > Privacy & Security > Screen & System Audio Recording, then restart that app."
+        if not Quartz.CGRequestListenEventAccess():
+            notify(
+                "The hotkeys need Input Monitoring. Allow the app you run SnapTeX in (python3.12 for the login item) under System Settings > Privacy & Security > Input Monitoring, then restart SnapTeX."
+            )
+        if CAPTURE is Capture.SNIP and not Quartz.CGRequestScreenCaptureAccess():
+            notify(
+                "Snipping needs Screen Recording. Allow the app you run SnapTeX in (python3.12 for the login item) under System Settings > Privacy & Security > Screen & System Audio Recording, then restart SnapTeX."
             )
     hotkeys = {to_pynput_hotkey(config["keys"]): partial(on_hotkey, convert)}
     listening = [config["keys"]]
