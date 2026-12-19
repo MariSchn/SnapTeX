@@ -182,6 +182,21 @@ def ollama_chat(**body) -> dict:
     return r.json()
 
 
+def ollama_pull(model: str):
+    """Download the model unless Ollama has it already."""
+    if httpx.post(f"{OLLAMA_URL}/api/show", json={"model": model}).is_success:
+        return
+    print(f"[SnapTeX] Downloading {model}...")
+    r = httpx.post(
+        f"{OLLAMA_URL}/api/pull",
+        json={"model": model, "stream": False},
+        # A download takes minutes.
+        timeout=None,
+    )
+    if r.is_error:
+        raise RuntimeError(f"Ollama: {r.text}")
+
+
 def ask_model(img_str: str, model: str) -> str:
     if OLLAMA_URL:
         reply = ollama_chat(
@@ -310,8 +325,11 @@ def main():
     RULES = [compile_rule(r) for r in config.get("rules", [])]
     OLLAMA_URL = find_ollama()
     if OLLAMA_URL:
-        print(f"[SnapTeX] Loading {MODEL_NAME}...")
         try:
+            if "retry" in config:
+                # The launcher scripts only download MODEL_NAME.
+                ollama_pull(config["retry"]["model"])
+            print(f"[SnapTeX] Loading {MODEL_NAME}...")
             # An empty chat only loads the model, so the first conversion is fast.
             ollama_chat(model=MODEL_NAME, messages=[])
         except RuntimeError as e:

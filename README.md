@@ -80,7 +80,7 @@ You need [Python 3.12](https://www.python.org/downloads/) or later, [uv](https:/
    MODEL_NAME="glm-ocr:q8_0"
    ```
 
-3. Start it. The script starts Ollama if it isn't running, downloads the model the first time, and launches SnapTeX:
+3. Start it. The script starts Ollama if it isn't running, downloads the models the first time, and launches SnapTeX:
 
    ```sh
    ./scripts/run_ollama.sh     # macOS and Linux
