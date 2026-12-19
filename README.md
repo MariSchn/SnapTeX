@@ -42,7 +42,7 @@ It runs on your own machine with <a href="https://ollama.com">Ollama</a>, in abo
 </table>
 
 <p align="center">
-  <img src="docs/assets/hero.png" width="880" alt="An equation selected in a document, the hotkey Control-Option-L, and the LaTeX SnapTeX copied to the clipboard">
+  <img src="docs/assets/hero.gif" width="880" alt="An equation selected in a document, the hotkey Control-Option-L, and the LaTeX SnapTeX copied to the clipboard">
 </p>
 
 ## Why
